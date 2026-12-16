@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>ממלכת הקולנוע — Performance V1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#140e22;color:#f9ecd4;font:16px Arial,sans-serif;display:grid;place-items:center;min-height:100dvh;padding:20px}.card{max-width:480px;width:100%;border:1px solid #8a6b57;border-radius:18px;padding:24px;background:#241a35;box-shadow:0 18px 70px #0008}small{color:#e5ca9c}h1{font-size:25px;margin:14px 0}p{line-height:1.6}button,a{display:inline-block;background:#60477b;color:white;padding:11px 15px;border-radius:10px;border:1px solid #bb9c76;font:inherit;text-decoration:none;cursor:pointer}#status{color:#e8cda7;min-height:3.5em}#retry[hidden]{display:none}.bar{height:5px;background:#3e2e50;border-radius:8px;overflow:hidden}.bar:after{content:"";display:block;height:100%;width:38%;background:#dbc08b;animation:sweep 1.7s ease-in-out infinite alternate}@keyframes sweep{from{transform:translateX(-20%)}to{transform:translateX(180%)}}
+</style>
+</head>
+<body>
+<main class="card">
+<small>בס"ד · סביבת ניסויים</small>
+<h1>ממלכת הקולנוע — Performance V1</h1>
+<p>סיור בדיקה מקומי. ללא כניסה לחדרי תלמידים וללא שינוי בגרסה הרשמית.</p>
+<p id="status" aria-live="polite">מכינים את ממלכת הקולנוע…</p>
+<div class="bar" id="loading"></div>
+<button id="retry" hidden>נסה שוב</button>
+</main>
+<script>
+"use strict";
+// Source is pinned to the verified official Git commit and exact bytes.
+// The live copy is a fast path only if its hash matches the same snapshot.
+const BASE="https://idanahvan-commits.github.io/cinema-kingdom-live/";
+const PIN="970b2110368a09e96dddb5e338083fb1bc5a3b84";
+const SHA256="d487d320f125b2a3e8b2f6fdcbde5319cf75f4da338d3ff683244d16e2cc3f17";
+const RAW="https://raw.githubusercontent.com/idanahvan-commits/cinema-kingdom-live/"+PIN+"/cinema.html";
+const CURRENT_MODE=new URLSearchParams(location.search).get("mode")==="original"?"original":"adaptive";
+function replaceOnce(source,from,to){
+  const i=source.indexOf(from);
+  if(i<0||source.indexOf(from,i+from.length)>=0)throw new Error("גרסת מקור לא צפויה — לא בוצע שינוי.");
+  return source.slice(0,i)+to+source.slice(i+from.length);
+}
+function prepare(source,mode){
+  // Remove the live-project config rather than retaining it in the experiment.
+  const config=/window\.KINGDOM_FIREBASE_CONFIG=\{[^}]*\};/;
+  if(!config.test(source))throw Error("לא נמצאה הגדרת החיבור");
+  source=source.replace(config,"window.KINGDOM_FIREBASE_CONFIG=null;");
+  source=source.replaceAll("localStorage.","cinemaPerfLocal.").replaceAll("sessionStorage.","cinemaPerfSession.");
+  source=replaceOnce(source,"const url=new URL(location.href);",`const url=new URL(location.pathname,location.origin);
+const CINEMA_PERF_MODE=${JSON.stringify(mode)};
+const cinemaPerfStore=(store)=>({
+ getItem(key){return store().getItem('cinema-perf-v1:'+key)},
+ setItem(key,value){return store().setItem('cinema-perf-v1:'+key,value)},
+ removeItem(key){return store().removeItem('cinema-perf-v1:'+key)}
+});
+const cinemaPerfLocal=cinemaPerfStore(()=>window.localStorage);
+const cinemaPerfSession=cinemaPerfStore(()=>window.sessionStorage);`);
+  source=replaceOnce(source,"const V871_LOCAL_PREVIEW=location.protocol==='file:'||location.protocol==='content:';","const V871_LOCAL_PREVIEW=true;");
+  source=replaceOnce(source,"async function start(asHost=false,tryDemo=false){","async function start(asHost=false,tryDemo=false){\n asHost=false;tryDemo=true;");
+  source=replaceOnce(source,"async function loadFirebase(masterAuth){","async function loadFirebase(masterAuth){\n throw Error('סביבת הניסויים אינה מתחברת ל־Firebase');");
+  source=replaceOnce(source,"async function connectLive(asHost){","async function connectLive(asHost){\n throw Error('אין כניסה לחדרים חיים בסביבת הניסויים');");
+  source=replaceOnce(source,"<title>ממלכת הקולנוע — V87.3.1</title>","<title>ממלכת הקולנוע — Performance V1</title>");
+  // Preserve navigation to the existing standalone subworlds without altering their files.
+  source=replaceOnce(source,"new URL('exile.html',document.URL)","new URL('exile.html',document.baseURI)");
+  source=replaceOnce(source,"new URL('./mall.html',location.href)","new URL('./mall.html',document.baseURI)");
+  source=replaceOnce(source,"new URL('./nasa.html',location.href)","new URL('./nasa.html',document.baseURI)");
+  source=replaceOnce(source,"$('#join-room').textContent=V871_LOCAL_PREVIEW?'כניסה לסיור מקומי':'כניסה לממלכה';",`$('#join-room').textContent='כניסה לניסוי ביצועים';
+$('#intro-help').textContent='Performance V1 · '+(CINEMA_PERF_MODE==='original'?'גרפיקה מקורית':'גרפיקה מותאמת אוטומטית')+' · ללא חיבור לחדרים חיים.';
+$('#demo').classList.add('hidden');`);
+  // Original and adaptive modes share the same world, startup graphics profile,
+  // movement, camera, animations, simulation and frame cadence.
+  source=replaceOnce(source,"function v854MonitorPerformance(now){",`let cinemaPerfPendingDPR=null,cinemaPerfLow=0,cinemaPerfHigh=0,cinemaPerfSamples=0;
+let cinemaPerfShadowFrame=0,cinemaPerfPanel=null,cinemaPerfLastChange=0;
+function cinemaPerfApply(now){
+ if(CINEMA_PERF_MODE!=='adaptive'||!renderer)return;
+ if(cinemaPerfPendingDPR!==null){
+   // Resize immediately BEFORE rendering in this same frame: never clear
+   // the canvas after rendering it. The CSS size and camera remain unchanged.
+   renderer.setPixelRatio(cinemaPerfPendingDPR);
+   cinemaPerfPendingDPR=null;cinemaPerfLastChange=now;
+ }
+ if(renderer.shadowMap.enabled){
+   const slow=v854QualityReduced;
+   renderer.shadowMap.autoUpdate=!slow;
+   if(slow&&++cinemaPerfShadowFrame%3===0)renderer.shadowMap.needsUpdate=true;
+ }else renderer.shadowMap.autoUpdate=true;
+}
+function cinemaPerfSample(now){
+ if(!renderer)return;
+ const initial=v873MaxDPR;
+ const current=renderer.getPixelRatio();
+ const floor=Math.min(initial,innerWidth<700?.60:.55);
+ cinemaPerfSamples++;
+ if(CINEMA_PERF_MODE==='adaptive'&&cinemaPerfSamples>2){
+   if(v854MeasuredFPS<35){cinemaPerfLow++;cinemaPerfHigh=0;}
+   else if(v854MeasuredFPS>=53){cinemaPerfHigh++;cinemaPerfLow=0;}
+   else {cinemaPerfLow=0;cinemaPerfHigh=0;}
+   if(now-cinemaPerfLastChange>=5500){
+     let target=current;
+     if(cinemaPerfLow>=3){target=Math.max(floor,current-.10);cinemaPerfLow=0;}
+     else if(cinemaPerfHigh>=5){target=Math.min(initial,current+.05);cinemaPerfHigh=0;}
+     if(Math.abs(target-current)>.02){
+       cinemaPerfPendingDPR=target;
+       v854QualityReduced=target<initial-.02;
+       cinemaPerfLow=cinemaPerfHigh=0;
+     }
+   }
+ }
+ if(!cinemaPerfPanel){
+   cinemaPerfPanel=document.createElement('div');
+   cinemaPerfPanel.id='cinema-perf-meter';
+   cinemaPerfPanel.setAttribute('dir','ltr');
+   cinemaPerfPanel.style.cssText='position:fixed;left:9px;top:70px;z-index:12;pointer-events:none;background:#160f23db;color:#f7ecd8;border:1px solid #d2b67c88;border-radius:9px;padding:5px 8px;font:bold 11px Arial,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums';
+   document.getElementById('hud').appendChild(cinemaPerfPanel);
+ }
+ cinemaPerfPanel.textContent=(CINEMA_PERF_MODE==='adaptive'?'AUTO':'ORIGINAL')+' | '+v854MeasuredFPS+' FPS | DPR '+current.toFixed(2);
+ window.CINEMA_PERFORMANCE_V1=()=>({mode:CINEMA_PERF_MODE,fps:v854MeasuredFPS,pixelRatio:renderer.getPixelRatio(),originalPixelRatio:initial,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,qualityReduced:v854QualityReduced,connected,room});
+}
+function v854MonitorPerformance(now){`);
+  source=replaceOnce(source,"v854MeasuredFPS=Math.round(v854Frames*1000/elapsed);","v854MeasuredFPS=Math.round(v854Frames*1000/elapsed);\n  cinemaPerfSample(now);");
+  source=replaceOnce(source,"renderer.render(scene,camera);v854MonitorPerformance(now);","cinemaPerfApply(now);renderer.render(scene,camera);v854MonitorPerformance(now);");
+  return source;
+}
+async function verifiedSource(){
+  let lastError;
+  for(const address of [BASE+"cinema.html",RAW]){
+    try{
+      const r=await fetch(address,{cache:"default",credentials:"omit"});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const bytes=await r.arrayBuffer();
+      const actual=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+      if(actual!==SHA256)throw Error("המקור אינו תואם לגרסת הניסוי");
+      return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+    }catch(e){lastError=e;}
+  }
+  throw lastError||Error("לא ניתן לקרוא את קובץ המקור");
+}
+async function launch(){
+  document.getElementById("retry").hidden=true;
+  document.getElementById("loading").hidden=false;
+  const status=document.getElementById("status");
+  try{
+    status.textContent="טוענים ומאמתים את גרסת הקולנוע המקורית…";
+    const src=await verifiedSource();
+    const patched=prepare(src,CURRENT_MODE);
+    // This document is on the test repository path. The source's base tag
+    // retains its original assets; it does not change the document URL.
+    document.open();
+    document.write(patched);
+    document.close();
+  }catch(e){
+    status.textContent="לא הצלחנו להפעיל את הניסוי. "+String(e.message||e);
+    document.getElementById("retry").hidden=false;
+    document.getElementById("loading").hidden=true;
+  }
+}
+document.getElementById("retry").onclick=launch;
+launch();
+</script>
+</body>
+</html>
