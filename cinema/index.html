@@ -26,13 +26,23 @@ const BASE="https://idanahvan-commits.github.io/cinema-kingdom-live/";
 const PIN="970b2110368a09e96dddb5e338083fb1bc5a3b84";
 const SHA256="d487d320f125b2a3e8b2f6fdcbde5319cf75f4da338d3ff683244d16e2cc3f17";
 const RAW="https://raw.githubusercontent.com/idanahvan-commits/cinema-kingdom-live/"+PIN+"/cinema.html";
-const CURRENT_MODE=new URLSearchParams(location.search).get("mode")==="original"?"original":"adaptive";
+const PARAMS=new URLSearchParams(location.search);
+const CURRENT_MODE=PARAMS.get("mode")==="original"?"original":"adaptive";
+const CURRENT_LAYOUT=PARAMS.get("layout")==="exile-before-nasa"?"exile-before-nasa":"original";
+const RELOCATED=CURRENT_LAYOUT==="exile-before-nasa";
+if(RELOCATED){
+  document.title="ממלכת הקולנוע — ניסוי מיקום הגלות V2";
+  document.querySelector("h1").textContent=document.title;
+}
 function replaceOnce(source,from,to){
   const i=source.indexOf(from);
   if(i<0||source.indexOf(from,i+from.length)>=0)throw new Error("גרסת מקור לא צפויה — לא בוצע שינוי.");
   return source.slice(0,i)+to+source.slice(i+from.length);
 }
-function prepare(source,mode){
+function prepare(source,mode,layout=CURRENT_LAYOUT){
+  const relocated=layout==="exile-before-nasa";
+  const storagePrefix=relocated?"cinema-exile-layout-v2:":"cinema-perf-v1:";
+  const version=relocated?"ניסוי מיקום הגלות V2":"Performance V1";
   // Remove the live-project config rather than retaining it in the experiment.
   const config=/window\.KINGDOM_FIREBASE_CONFIG=\{[^}]*\};/;
   if(!config.test(source))throw Error("לא נמצאה הגדרת החיבור");
@@ -41,9 +51,9 @@ function prepare(source,mode){
   source=replaceOnce(source,"const url=new URL(location.href);",`const url=new URL(location.pathname,location.origin);
 const CINEMA_PERF_MODE=${JSON.stringify(mode)};
 const cinemaPerfStore=(store)=>({
- getItem(key){return store().getItem('cinema-perf-v1:'+key)},
- setItem(key,value){return store().setItem('cinema-perf-v1:'+key,value)},
- removeItem(key){return store().removeItem('cinema-perf-v1:'+key)}
+ getItem(key){return store().getItem('${storagePrefix}'+key)},
+ setItem(key,value){return store().setItem('${storagePrefix}'+key,value)},
+ removeItem(key){return store().removeItem('${storagePrefix}'+key)}
 });
 const cinemaPerfLocal=cinemaPerfStore(()=>window.localStorage);
 const cinemaPerfSession=cinemaPerfStore(()=>window.sessionStorage);`);
@@ -51,13 +61,26 @@ const cinemaPerfSession=cinemaPerfStore(()=>window.sessionStorage);`);
   source=replaceOnce(source,"async function start(asHost=false,tryDemo=false){","async function start(asHost=false,tryDemo=false){\n asHost=false;tryDemo=true;");
   source=replaceOnce(source,"async function loadFirebase(masterAuth){","async function loadFirebase(masterAuth){\n throw Error('סביבת הניסויים אינה מתחברת ל־Firebase');");
   source=replaceOnce(source,"async function connectLive(asHost){","async function connectLive(asHost){\n throw Error('אין כניסה לחדרים חיים בסביבת הניסויים');");
-  source=replaceOnce(source,"<title>ממלכת הקולנוע — V87.3.1</title>","<title>ממלכת הקולנוע — Performance V1</title>");
+  source=replaceOnce(source,"<title>ממלכת הקולנוע — V87.3.1</title>","<title>ממלכת הקולנוע — "+version+"</title>");
   // Preserve navigation to the existing standalone subworlds without altering their files.
-  source=replaceOnce(source,"new URL('exile.html',document.URL)","new URL('exile.html',document.baseURI)");
+  source=replaceOnce(source,"new URL('exile.html',document.URL)",relocated?"new URL('../exile-v2.html',location.href)":"new URL('exile.html',document.baseURI)");
+  if(relocated){
+    // Grass pocket between the existing avenue and NASA's branch road.
+    // Move all lift geometry, desert platform, detection and return coordinates
+    // via the same shared constants. NASA and the other realms are untouched.
+    source=replaceOnce(source,"const EX_Z=805, EX_SCALE=2;","const EX_Z=490, EX_SCALE=2;");
+    source=replaceOnce(source,"function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-110;}","function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-65;}");
+    source=replaceOnce(source,"const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(665)+1.5*V832_LANE_WIDTH-12,0,665),new THREE.Vector3(royalRoadX(710)-30,0,710),new THREE.Vector3(x+18,0,770),new THREE.Vector3(x,0,EX_Z)]);",
+      "const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(EX_Z-70)+1.5*V832_LANE_WIDTH-24,0,EX_Z-70),new THREE.Vector3(royalRoadX(EX_Z-45)+1.5*V832_LANE_WIDTH-32,0,EX_Z-45),new THREE.Vector3(x+18,0,EX_Z-25),new THREE.Vector3(x,0,EX_Z)]);");
+    source=replaceOnce(source,"\n exileBuild(track);",`\n exileBuild(track);
+  const exileWayfinding=v838CreateDirectionSign(['ממלכת הגלות','↗ פונים ימינה'],{x:royalRoadX(EX_Z-88)+1.5*V832_LANE_WIDTH-33,z:EX_Z-88,rotY:Math.PI,width:15.2,height:4.35,poleHeight:5.2});
+  exileWayfinding.name='EXILE_DIRECTION_LAB_V2';track.add(exileWayfinding);
+  window.CINEMA_EXILE_LAYOUT_V2=()=>({exile:{x:exileX(),z:EX_Z,active:exileOpen},oldZ:805,nasa:{x:v86NasaEntranceX(),z:V86_NASA_FRONT_Z},mall:{x:vMallX(),z:V_MALL_Z}});`);
+  }
   source=replaceOnce(source,"new URL('./mall.html',location.href)","new URL('./mall.html',document.baseURI)");
   source=replaceOnce(source,"new URL('./nasa.html',location.href)","new URL('./nasa.html',document.baseURI)");
   source=replaceOnce(source,"$('#join-room').textContent=V871_LOCAL_PREVIEW?'כניסה לסיור מקומי':'כניסה לממלכה';",`$('#join-room').textContent='כניסה לניסוי ביצועים';
-$('#intro-help').textContent='Performance V1 · '+(CINEMA_PERF_MODE==='original'?'גרפיקה מקורית':'גרפיקה מותאמת אוטומטית')+' · ללא חיבור לחדרים חיים.';
+$('#intro-help').textContent='${version} · '+(CINEMA_PERF_MODE==='original'?'גרפיקה מקורית':'גרפיקה מותאמת אוטומטית')+' · ללא חיבור לחדרים חיים.';
 $('#demo').classList.add('hidden');`);
   // Original and adaptive modes share the same world, startup graphics profile,
   // movement, camera, animations, simulation and frame cadence.
@@ -134,7 +157,7 @@ async function launch(){
   try{
     status.textContent="טוענים ומאמתים את גרסת הקולנוע המקורית…";
     const src=await verifiedSource();
-    const patched=prepare(src,CURRENT_MODE);
+    const patched=prepare(src,CURRENT_MODE,CURRENT_LAYOUT);
     // This document is on the test repository path. The source's base tag
     // retains its original assets; it does not change the document URL.
     document.open();
