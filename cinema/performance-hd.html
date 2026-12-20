@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>ממלכת הקולנוע — Performance V2 HD</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#140e22;color:#f9ecd4;font:16px Arial,sans-serif;display:grid;place-items:center;min-height:100dvh;padding:20px}.card{max-width:480px;width:100%;border:1px solid #8a6b57;border-radius:18px;padding:24px;background:#241a35;box-shadow:0 18px 70px #0008}small{color:#e5ca9c}h1{font-size:25px;margin:14px 0}p{line-height:1.6}button,a{display:inline-block;background:#60477b;color:white;padding:11px 15px;border-radius:10px;border:1px solid #bb9c76;font:inherit;text-decoration:none;cursor:pointer}#status{color:#e8cda7;min-height:3.5em}#retry[hidden]{display:none}.bar{height:5px;background:#3e2e50;border-radius:8px;overflow:hidden}.bar:after{content:"";display:block;height:100%;width:38%;background:#dbc08b;animation:sweep 1.7s ease-in-out infinite alternate}@keyframes sweep{from{transform:translateX(-20%)}to{transform:translateX(180%)}}
+</style>
+</head>
+<body>
+<main class="card">
+<small>בס"ד · סביבת ניסויים</small>
+<h1>ממלכת הקולנוע — Performance V2 HD</h1>
+<p>סיור בדיקה מקומי. ללא כניסה לחדרי תלמידים וללא שינוי בגרסה הרשמית.</p>
+<p id="status" aria-live="polite">מכינים את ממלכת הקולנוע…</p>
+<div class="bar" id="loading"></div>
+<button id="retry" hidden>נסה שוב</button>
+</main>
+<script>
+"use strict";
+// Source is pinned to the verified official Git commit and exact bytes.
+// The live copy is a fast path only if its hash matches the same snapshot.
+const BASE="https://idanahvan-commits.github.io/cinema-kingdom-live/";
+const PIN="970b2110368a09e96dddb5e338083fb1bc5a3b84";
+const SHA256="d487d320f125b2a3e8b2f6fdcbde5319cf75f4da338d3ff683244d16e2cc3f17";
+const RAW="https://raw.githubusercontent.com/idanahvan-commits/cinema-kingdom-live/"+PIN+"/cinema.html";
+const PARAMS=new URLSearchParams(location.search);
+const CURRENT_LAYOUT="exile-grass-center";
+const CENTER_GRASS=CURRENT_LAYOUT==="exile-grass-center";
+const FULL_GRAPHICS=CENTER_GRASS||CURRENT_LAYOUT==="exile-before-fork";
+const CURRENT_MODE=FULL_GRAPHICS||PARAMS.get("mode")==="original"?"original":"adaptive";
+const RELOCATED=CURRENT_LAYOUT!=="original";
+document.title="ממלכת הקולנוע — Performance V2 HD";
+function replaceOnce(source,from,to){
+  const i=source.indexOf(from);
+  if(i<0||source.indexOf(from,i+from.length)>=0)throw new Error("גרסת מקור לא צפויה — לא בוצע שינוי.");
+  return source.slice(0,i)+to+source.slice(i+from.length);
+}
+function prepare(source,mode,layout=CURRENT_LAYOUT){
+  const centerGrass=layout==="exile-grass-center";
+  const fullGraphics=centerGrass||layout==="exile-before-fork";
+  const relocated=fullGraphics||layout==="exile-before-nasa";
+  if(fullGraphics)mode="original";
+  const storagePrefix="cinema-performance-hd-v2:";
+  const version="Performance V2 HD · גרפיקה מלאה";
+  // Remove the live-project config rather than retaining it in the experiment.
+  const config=/window\.KINGDOM_FIREBASE_CONFIG=\{[^}]*\};/;
+  if(!config.test(source))throw Error("לא נמצאה הגדרת החיבור");
+  source=source.replace(config,"window.KINGDOM_FIREBASE_CONFIG=null;");
+  source=source.replaceAll("localStorage.","cinemaPerfLocal.").replaceAll("sessionStorage.","cinemaPerfSession.");
+  source=replaceOnce(source,"const url=new URL(location.href);",`const url=new URL(location.pathname,location.origin);
+const CINEMA_PERF_MODE=${JSON.stringify(mode)};
+const cinemaPerfStore=(store)=>({
+ getItem(key){return store().getItem('${storagePrefix}'+key)},
+ setItem(key,value){return store().setItem('${storagePrefix}'+key,value)},
+ removeItem(key){return store().removeItem('${storagePrefix}'+key)}
+});
+const cinemaPerfLocal=cinemaPerfStore(()=>window.localStorage);
+const cinemaPerfSession=cinemaPerfStore(()=>window.sessionStorage);`);
+  source=replaceOnce(source,"const V871_LOCAL_PREVIEW=location.protocol==='file:'||location.protocol==='content:';","const V871_LOCAL_PREVIEW=true;");
+  source=replaceOnce(source,"async function start(asHost=false,tryDemo=false){","async function start(asHost=false,tryDemo=false){\n asHost=false;tryDemo=true;");
+  source=replaceOnce(source,"async function loadFirebase(masterAuth){","async function loadFirebase(masterAuth){\n throw Error('סביבת הניסויים אינה מתחברת ל־Firebase');");
+  source=replaceOnce(source,"async function connectLive(asHost){","async function connectLive(asHost){\n throw Error('אין כניסה לחדרים חיים בסביבת הניסויים');");
+  source=replaceOnce(source,"<title>ממלכת הקולנוע — V87.3.1</title>","<title>ממלכת הקולנוע — "+version+"</title>");
+  // Preserve navigation to the existing standalone subworlds without altering their files.
+  source=replaceOnce(source,"new URL('exile.html',document.URL)",relocated&&!fullGraphics?"new URL('../exile-v2.html',location.href)":"new URL('exile.html',document.baseURI)");
+  if(fullGraphics){
+    // V3: the grass clearing BEFORE the right-hand NASA fork (z=255).
+    // Keep the stage/lift and entire original path logic, changing only the coordinates.
+    source=replaceOnce(source,"const EX_Z=805, EX_SCALE=2;","const EX_Z=226, EX_SCALE=2;");
+    source=replaceOnce(source,"function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-110;}",centerGrass?"function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-153;}":"function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-76;}");
+    source=replaceOnce(source,"const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(665)+1.5*V832_LANE_WIDTH-12,0,665),new THREE.Vector3(royalRoadX(710)-30,0,710),new THREE.Vector3(x+18,0,770),new THREE.Vector3(x,0,EX_Z)]);",
+      centerGrass?"const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(EX_Z+9)+1.5*V832_LANE_WIDTH-24,0,EX_Z+9),new THREE.Vector3(royalRoadX(EX_Z+6)+1.5*V832_LANE_WIDTH-58,0,EX_Z+6),new THREE.Vector3(x+36,0,EX_Z-4),new THREE.Vector3(x,0,EX_Z)]);":
+      "const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(EX_Z+9)+1.5*V832_LANE_WIDTH-24,0,EX_Z+9),new THREE.Vector3(royalRoadX(EX_Z+6)+1.5*V832_LANE_WIDTH-37,0,EX_Z+6),new THREE.Vector3(x+17,0,EX_Z-3),new THREE.Vector3(x,0,EX_Z)]);");
+    source=replaceOnce(source,"\n exileBuild(track);",`\n exileBuild(track);
+  const exileWayfinding=v838CreateDirectionSign(['ממלכת הגלות','↗ פונים ימינה'],{x:royalRoadX(EX_Z-54)+1.5*V832_LANE_WIDTH-33,z:EX_Z-54,rotY:Math.PI,width:15.2,height:4.35,poleHeight:5.2});
+  exileWayfinding.name='EXILE_DIRECTION_LAB_V${centerGrass?4:3}';track.add(exileWayfinding);
+  window.CINEMA_EXILE_LAYOUT_V${centerGrass?4:3}=()=>({exile:{x:exileX(),z:EX_Z,active:exileOpen},nasaForkZ:255,nasa:{x:v86NasaEntranceX(),z:V86_NASA_FRONT_Z},mall:{x:vMallX(),z:V_MALL_Z},fullScenery:!V866_STREAMLINED_SCENE,lite:V861_LITE_SCENERY,dpr:renderer?.getPixelRatio()});`);
+    // Use the full original desktop scenery profile, even on tablets. No
+    // automatic downscaling or lite scenery in this positioning-only trial.
+    source=replaceOnce(source,"let V861_LITE_SCENERY=V854_MOBILE_GPU;","let V861_LITE_SCENERY=false;");
+    source=replaceOnce(source,"try{const manualLite=cinemaPerfLocal.getItem('kingdom_v861_lite');if(manualLite==='1')V861_LITE_SCENERY=true;else if(manualLite==='0')V861_LITE_SCENERY=false;}catch(_e){}","// Full scenery is locked for the V3 placement trial.");
+    source=replaceOnce(source,"V866_STREAMLINED_SCENE=V861_LITE_SCENERY||V854_MOBILE_GPU&&(V854_LOW_MEMORY||Number(navigator.hardwareConcurrency||8)<=4);","V866_STREAMLINED_SCENE=false;");
+    source=replaceOnce(source,"const limit=V854_LOW_MEMORY?.90:V861_LITE_SCENERY||V854_MOBILE_GPU?1.0:1.25;","const limit=1.25;");
+    source=replaceOnce(source,"$('#v861-lite-mode').classList.remove('hidden');queueMicrotask(v861RefreshLiteButton);","$('#v861-lite-mode').classList.add('hidden');");
+  }else if(relocated){
+    // Grass pocket between the existing avenue and NASA's branch road.
+    // Move all lift geometry, desert platform, detection and return coordinates
+    // via the same shared constants. NASA and the other realms are untouched.
+    source=replaceOnce(source,"const EX_Z=805, EX_SCALE=2;","const EX_Z=490, EX_SCALE=2;");
+    source=replaceOnce(source,"function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-110;}","function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-65;}");
+    source=replaceOnce(source,"const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(665)+1.5*V832_LANE_WIDTH-12,0,665),new THREE.Vector3(royalRoadX(710)-30,0,710),new THREE.Vector3(x+18,0,770),new THREE.Vector3(x,0,EX_Z)]);",
+      "const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(EX_Z-70)+1.5*V832_LANE_WIDTH-24,0,EX_Z-70),new THREE.Vector3(royalRoadX(EX_Z-45)+1.5*V832_LANE_WIDTH-32,0,EX_Z-45),new THREE.Vector3(x+18,0,EX_Z-25),new THREE.Vector3(x,0,EX_Z)]);");
+    source=replaceOnce(source,"\n exileBuild(track);",`\n exileBuild(track);
+  const exileWayfinding=v838CreateDirectionSign(['ממלכת הגלות','↗ פונים ימינה'],{x:royalRoadX(EX_Z-88)+1.5*V832_LANE_WIDTH-33,z:EX_Z-88,rotY:Math.PI,width:15.2,height:4.35,poleHeight:5.2});
+  exileWayfinding.name='EXILE_DIRECTION_LAB_V2';track.add(exileWayfinding);
+  window.CINEMA_EXILE_LAYOUT_V2=()=>({exile:{x:exileX(),z:EX_Z,active:exileOpen},oldZ:805,nasa:{x:v86NasaEntranceX(),z:V86_NASA_FRONT_Z},mall:{x:vMallX(),z:V_MALL_Z}});`);
+  }
+  source=replaceOnce(source,"new URL('./mall.html',location.href)","new URL('./mall.html',document.baseURI)");
+  source=replaceOnce(source,"new URL('./nasa.html',location.href)","new URL('./nasa.html',document.baseURI)");
+  source=replaceOnce(source,"$('#join-room').textContent=V871_LOCAL_PREVIEW?'כניסה לסיור מקומי':'כניסה לממלכה';",`$('#join-room').textContent='כניסה לניסוי ביצועים';
+$('#intro-help').textContent='${version} · '+(CINEMA_PERF_MODE==='original'?'גרפיקה מקורית':'גרפיקה מותאמת אוטומטית')+' · ללא חיבור לחדרים חיים.';
+$('#demo').classList.add('hidden');`);
+  // Original and adaptive modes share the same world, startup graphics profile,
+  // movement, camera, animations, simulation and frame cadence.
+  source=replaceOnce(source,"function v854MonitorPerformance(now){",`let cinemaPerfPendingDPR=null,cinemaPerfLow=0,cinemaPerfHigh=0,cinemaPerfSamples=0;
+let cinemaPerfShadowFrame=0,cinemaPerfPanel=null,cinemaPerfLastChange=0;
+function cinemaPerfApply(now){
+ if(CINEMA_PERF_MODE!=='adaptive'||!renderer)return;
+ if(cinemaPerfPendingDPR!==null){
+   // Resize immediately BEFORE rendering in this same frame: never clear
+   // the canvas after rendering it. The CSS size and camera remain unchanged.
+   renderer.setPixelRatio(cinemaPerfPendingDPR);
+   cinemaPerfPendingDPR=null;cinemaPerfLastChange=now;
+ }
+ if(renderer.shadowMap.enabled){
+   const slow=v854QualityReduced;
+   renderer.shadowMap.autoUpdate=!slow;
+   if(slow&&++cinemaPerfShadowFrame%3===0)renderer.shadowMap.needsUpdate=true;
+ }else renderer.shadowMap.autoUpdate=true;
+}
+function cinemaPerfSample(now){
+ if(!renderer)return;
+ const initial=v873MaxDPR;
+ const current=renderer.getPixelRatio();
+ const floor=Math.min(initial,innerWidth<700?.60:.55);
+ cinemaPerfSamples++;
+ if(CINEMA_PERF_MODE==='adaptive'&&cinemaPerfSamples>2){
+   if(v854MeasuredFPS<35){cinemaPerfLow++;cinemaPerfHigh=0;}
+   else if(v854MeasuredFPS>=53){cinemaPerfHigh++;cinemaPerfLow=0;}
+   else {cinemaPerfLow=0;cinemaPerfHigh=0;}
+   if(now-cinemaPerfLastChange>=5500){
+     let target=current;
+     if(cinemaPerfLow>=3){target=Math.max(floor,current-.10);cinemaPerfLow=0;}
+     else if(cinemaPerfHigh>=5){target=Math.min(initial,current+.05);cinemaPerfHigh=0;}
+     if(Math.abs(target-current)>.02){
+       cinemaPerfPendingDPR=target;
+       v854QualityReduced=target<initial-.02;
+       cinemaPerfLow=cinemaPerfHigh=0;
+     }
+   }
+ }
+ if(!cinemaPerfPanel){
+   cinemaPerfPanel=document.createElement('div');
+   cinemaPerfPanel.id='cinema-perf-meter';
+   cinemaPerfPanel.setAttribute('dir','ltr');
+   cinemaPerfPanel.style.cssText='position:fixed;left:9px;top:70px;z-index:12;pointer-events:none;background:#160f23db;color:#f7ecd8;border:1px solid #d2b67c88;border-radius:9px;padding:5px 8px;font:bold 11px Arial,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums';
+   document.getElementById('hud').appendChild(cinemaPerfPanel);
+ }
+ cinemaPerfPanel.textContent='HD V2 | '+v854MeasuredFPS+' FPS | DPR '+current.toFixed(2)+' | '+renderer.info.render.calls+' draws | '+cinemaHDInstances+' inst | '+cinemaHDSkippedLights+' lights skipped';
+ window.CINEMA_PERFORMANCE_V2=()=>({mode:"HD",fps:v854MeasuredFPS,pixelRatio:renderer.getPixelRatio(),originalPixelRatio:initial,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,staticMeshes:cinemaHDStaticMeshes,staticBatches:cinemaHDStaticBatches,npcMeshes:cinemaHDNpcMeshes,npcBatches:cinemaHDNpcBatches,npcInstances:cinemaHDInstances,activeLights:cinemaHDActiveLights,skippedLights:cinemaHDSkippedLights,qualityReduced:v854QualityReduced,connected,room});
+}
+function v854MonitorPerformance(now){`);
+  source=replaceOnce(source,"v854MeasuredFPS=Math.round(v854Frames*1000/elapsed);","v854MeasuredFPS=Math.round(v854Frames*1000/elapsed);\n  cinemaPerfSample(now);");
+  source=replaceOnce(source,"renderer.render(scene,camera);v854MonitorPerformance(now);","cinemaHDRender();v854MonitorPerformance(now);");
+  const hdCode="\n/* Cinema HD performance V2. Exact material/geometry instancing; no scenery profile changes. */\nconst cinemaHDStaticCandidates=[],cinemaHDNpcGroups=[],cinemaHDActors=[],cinemaHDLights=[];\nconst cinemaHDFrustum=new THREE.Frustum(),cinemaHDVP=new THREE.Matrix4(),cinemaHDSphere=new THREE.Sphere(new THREE.Vector3(),1),cinemaHDMatrix=new THREE.Matrix4();\nlet cinemaHDStaticMeshes=0,cinemaHDStaticBatches=0,cinemaHDNpcMeshes=0,cinemaHDNpcBatches=0,cinemaHDInstances=0,cinemaHDActiveLights=0,cinemaHDSkippedLights=0,cinemaHDReady=false;\nfunction cinemaHDCollect(parent,root){\n if(!root||root.parent!==parent)return;\n for(const child of root.children)if(child.isMesh)cinemaHDStaticCandidates.push({parent,root,o:child});\n}\nfunction cinemaHDInstallCollectors(){\n // Explicit static scenery factories. Their interaction/collision logic remains untouched.\n for(const [get,set] of [\n  [()=>makeRoyalSeat,v=>{makeRoyalSeat=v;}],\n  [()=>makeLamp,v=>{makeLamp=v;}],\n  [()=>makeFlowerBed,v=>{makeFlowerBed=v;}],\n  [()=>makeTree,v=>{makeTree=v;}],\n  [()=>festivalBench,v=>{festivalBench=v;}]\n ]){\n  const original=get();set(function(...args){const result=original.apply(this,args);cinemaHDCollect(args[0],result);return result;});\n }\n}\nfunction cinemaHDEligible(o){\n const m=o.material,g=o.geometry;\n return o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!o.children.length&&g?.attributes?.position&&\n  m&&!Array.isArray(m)&&m.isMeshStandardMaterial&&!m.isMeshPhysicalMaterial&&!m.transparent&&m.opacity===1&&!m.wireframe&&\n  !m.map&&!m.normalMap&&!m.roughnessMap&&!m.metalnessMap&&!m.emissiveMap&&!m.alphaMap&&!m.aoMap&&!m.displacementMap&&\n  (!g.morphAttributes||Object.keys(g.morphAttributes).length===0)&&!o.customDepthMaterial&&!o.customDistanceMaterial;\n}\nfunction cinemaHDKey(o){\n // Identical source geometry and identical source material (including live properties).\n return [o.geometry.uuid,o.material.uuid,o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,o.frustumCulled].join('|');\n}\nfunction cinemaHDConnectedVisible(o){\n let p=o;while(p&&p!==scene){if(!p.visible)return false;p=p.parent;}return p===scene;\n}\nfunction cinemaHDInit(){\n if(!renderer.capabilities.isWebGL2&&!renderer.extensions.has('ANGLE_instanced_arrays'))return;\n // Keep small spatial clusters so architecture remains frustum-culled.\n const groups=new Map(),seen=new Set();\n for(const {parent,root,o} of cinemaHDStaticCandidates){\n  if(seen.has(o)||root.parent!==parent||o.parent!==root||!root.visible||!o.visible||!cinemaHDEligible(o))continue;\n  seen.add(o);\n  root.updateMatrix();o.updateMatrix();const local=new THREE.Matrix4().multiplyMatrices(root.matrix,o.matrix);\n  const e=local.elements,key=[parent.uuid,cinemaHDKey(o),Math.floor(e[12]/35),Math.floor(e[14]/35)].join('|');\n  if(!groups.has(key))groups.set(key,[]);groups.get(key).push({parent,root,o,local});\n }\n for(const entries of groups.values()){\n  if(entries.length<3)continue;\n  const {parent,o:first}=entries[0];\n  try{\n   const batch=new THREE.InstancedMesh(first.geometry,first.material,entries.length);\n   batch.name='Cinema HD static batch';batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;\n   batch.renderOrder=first.renderOrder;batch.layers.mask=first.layers.mask;batch.frustumCulled=first.frustumCulled;\n   entries.forEach((e,i)=>batch.setMatrixAt(i,e.local));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.computeBoundingBox();\n   parent.add(batch);for(const e of entries)e.root.remove(e.o);\n   cinemaHDStaticMeshes+=entries.length;cinemaHDStaticBatches++;\n  }catch(e){console.warn('Cinema HD static group skipped',e);}\n }\n // Dynamic noninteractive NPCs only. Keep original rig meshes and hide them only\n // for the duration of a draw that actually replaces them with equivalent instances.\n // Near-vehicle fade, seating, and any material changes always fall back to originals.\n const npcGroups=new Map();\n for(const n of npcs){\n  const root=n.g;if(!root||!root.userData?.arms)continue;\n  const owner={root,active:false,inView:false};cinemaHDActors.push(owner);\n  root.traverse(o=>{\n   if(!cinemaHDEligible(o))return;\n   const key=cinemaHDKey(o);\n   if(!npcGroups.has(key))npcGroups.set(key,[]);\n   npcGroups.get(key).push({o,owner,material:o.material,geometry:o.geometry});\n  });\n }\n for(const entries of npcGroups.values()){\n  if(entries.length<4)continue;\n  try{\n   const first=entries[0].o,mesh=new THREE.InstancedMesh(first.geometry,first.material,entries.length);\n   mesh.name='Cinema HD audience batch';mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;\n   mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;mesh.frustumCulled=false;mesh.visible=false;mesh.count=0;\n   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);\n   cinemaHDNpcGroups.push({mesh,entries});cinemaHDNpcMeshes+=entries.length;cinemaHDNpcBatches++;\n  }catch(e){console.warn('Cinema HD audience group skipped',e);}\n }\n scene.traverse(o=>{if(o.isPointLight)cinemaHDLights.push(o);});\n cinemaHDReady=true;\n}\nfunction cinemaHDUpdateNPCs(hidden){\n cinemaHDInstances=0;\n const shadow=renderer.shadowMap.enabled;\n for(const a of cinemaHDActors){\n  a.active=cinemaHDConnectedVisible(a.root);if(!a.active)continue;\n  a.root.updateWorldMatrix(true,true);cinemaHDSphere.center.setFromMatrixPosition(a.root.matrixWorld);cinemaHDSphere.center.y+=1.4;cinemaHDSphere.radius=5.5;\n  a.inView=cinemaHDFrustum.intersectsSphere(cinemaHDSphere);\n  a.active=a.inView||shadow;\n }\n for(const {mesh,entries} of cinemaHDNpcGroups){\n  let index=0;\n  for(const e of entries){\n   const o=e.o;if(!e.owner.active||!e.owner.inView&&!o.castShadow||o.material!==e.material||o.geometry!==e.geometry||!cinemaHDEligible(o)||!cinemaHDConnectedVisible(o))continue;\n   if(o.castShadow!==mesh.castShadow||o.receiveShadow!==mesh.receiveShadow||o.renderOrder!==mesh.renderOrder||o.layers.mask!==mesh.layers.mask)continue;\n   mesh.setMatrixAt(index++,o.matrixWorld);\n   o.visible=false;hidden.push(o);\n  }\n  mesh.count=index;mesh.visible=index>0;if(index)mesh.instanceMatrix.needsUpdate=true;\n  cinemaHDInstances+=index;\n }\n}\nfunction cinemaHDRender(){\n if(!cinemaHDReady){renderer.render(scene,camera);return;}\n const hiddenMeshes=[],hiddenLights=[];\n camera.updateMatrixWorld(true);\n cinemaHDFrustum.setFromProjectionMatrix(cinemaHDVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));\n cinemaHDActiveLights=0;cinemaHDSkippedLights=0;\n try{\n  cinemaHDUpdateNPCs(hiddenMeshes);\n  for(const light of cinemaHDLights){\n   if(!cinemaHDConnectedVisible(light))continue;\n   // Positive finite-distance lights cannot illuminate any camera-visible surface\n   // if their entire influence sphere is outside the view. Keep a generous safety margin.\n   let skip=light.intensity===0;\n   if(!skip&&!light.castShadow&&light.distance>0&&light.decay>0){\n    light.updateWorldMatrix(true,false);cinemaHDSphere.center.setFromMatrixPosition(light.matrixWorld);\n    cinemaHDSphere.radius=light.distance+15;skip=!cinemaHDFrustum.intersectsSphere(cinemaHDSphere);\n   }\n   if(skip){light.visible=false;hiddenLights.push(light);cinemaHDSkippedLights++;}\n   else cinemaHDActiveLights++;\n  }\n  renderer.render(scene,camera);\n }finally{\n  for(const mesh of hiddenMeshes)mesh.visible=true;\n  for(const light of hiddenLights)light.visible=true;\n  for(const {mesh} of cinemaHDNpcGroups)mesh.visible=false;\n }\n}\n";
+  source=replaceOnce(source,"async function buildScene(){",hdCode+"\nasync function buildScene(){");
+  source=replaceOnce(source,"buildDecor();v80AddEnvironment();","cinemaHDInstallCollectors();buildDecor();v80AddEnvironment();");
+  source=replaceOnce(source,"for(const side of [-1,1])C(chair,side*1.58,.75,0,.19,.24,1.15,gold);","for(const side of [-1,1])C(chair,side*1.58,.75,0,.19,.24,1.15,gold);cinemaHDCollect(theater,chair);");
+  source=replaceOnce(source,"v852StabilizeGround();","v852StabilizeGround();cinemaHDInit();");
+  return source;
+}
+async function verifiedSource(){
+  let lastError;
+  for(const address of [BASE+"cinema.html",RAW]){
+    try{
+      const r=await fetch(address,{cache:"default",credentials:"omit"});
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      const bytes=await r.arrayBuffer();
+      const actual=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+      if(actual!==SHA256)throw Error("המקור אינו תואם לגרסת הניסוי");
+      return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+    }catch(e){lastError=e;}
+  }
+  throw lastError||Error("לא ניתן לקרוא את קובץ המקור");
+}
+async function launch(){
+  document.getElementById("retry").hidden=true;
+  document.getElementById("loading").hidden=false;
+  const status=document.getElementById("status");
+  try{
+    status.textContent="טוענים ומאמתים את גרסת הקולנוע המקורית…";
+    const src=await verifiedSource();
+    const patched=prepare(src,CURRENT_MODE,CURRENT_LAYOUT);
+    // This document is on the test repository path. The source's base tag
+    // retains its original assets; it does not change the document URL.
+    document.open();
+    document.write(patched);
+    document.close();
+  }catch(e){
+    status.textContent="לא הצלחנו להפעיל את הניסוי. "+String(e.message||e);
+    document.getElementById("retry").hidden=false;
+    document.getElementById("loading").hidden=true;
+  }
+}
+document.getElementById("retry").onclick=launch;
+launch();
+</script>
+</body>
+</html>
