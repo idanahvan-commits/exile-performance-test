@@ -27,11 +27,12 @@ const PIN="970b2110368a09e96dddb5e338083fb1bc5a3b84";
 const SHA256="d487d320f125b2a3e8b2f6fdcbde5319cf75f4da338d3ff683244d16e2cc3f17";
 const RAW="https://raw.githubusercontent.com/idanahvan-commits/cinema-kingdom-live/"+PIN+"/cinema.html";
 const PARAMS=new URLSearchParams(location.search);
-const CURRENT_MODE=PARAMS.get("mode")==="original"?"original":"adaptive";
-const CURRENT_LAYOUT=PARAMS.get("layout")==="exile-before-nasa"?"exile-before-nasa":"original";
-const RELOCATED=CURRENT_LAYOUT==="exile-before-nasa";
+const CURRENT_LAYOUT=PARAMS.get("layout")==="exile-before-fork"?"exile-before-fork":PARAMS.get("layout")==="exile-before-nasa"?"exile-before-nasa":"original";
+const FULL_GRAPHICS=CURRENT_LAYOUT==="exile-before-fork";
+const CURRENT_MODE=FULL_GRAPHICS||PARAMS.get("mode")==="original"?"original":"adaptive";
+const RELOCATED=CURRENT_LAYOUT!=="original";
 if(RELOCATED){
-  document.title="ממלכת הקולנוע — ניסוי מיקום הגלות V2";
+  document.title=FULL_GRAPHICS?"ממלכת הקולנוע — מיקום הגלות V3 · גרפיקה מלאה":"ממלכת הקולנוע — ניסוי מיקום הגלות V2";
   document.querySelector("h1").textContent=document.title;
 }
 function replaceOnce(source,from,to){
@@ -40,9 +41,11 @@ function replaceOnce(source,from,to){
   return source.slice(0,i)+to+source.slice(i+from.length);
 }
 function prepare(source,mode,layout=CURRENT_LAYOUT){
-  const relocated=layout==="exile-before-nasa";
-  const storagePrefix=relocated?"cinema-exile-layout-v2:":"cinema-perf-v1:";
-  const version=relocated?"ניסוי מיקום הגלות V2":"Performance V1";
+  const fullGraphics=layout==="exile-before-fork";
+  const relocated=fullGraphics||layout==="exile-before-nasa";
+  if(fullGraphics)mode="original";
+  const storagePrefix=fullGraphics?"cinema-exile-layout-v3:":relocated?"cinema-exile-layout-v2:":"cinema-perf-v1:";
+  const version=fullGraphics?"מיקום הגלות V3 · גרפיקה מלאה":relocated?"ניסוי מיקום הגלות V2":"Performance V1";
   // Remove the live-project config rather than retaining it in the experiment.
   const config=/window\.KINGDOM_FIREBASE_CONFIG=\{[^}]*\};/;
   if(!config.test(source))throw Error("לא נמצאה הגדרת החיבור");
@@ -63,8 +66,26 @@ const cinemaPerfSession=cinemaPerfStore(()=>window.sessionStorage);`);
   source=replaceOnce(source,"async function connectLive(asHost){","async function connectLive(asHost){\n throw Error('אין כניסה לחדרים חיים בסביבת הניסויים');");
   source=replaceOnce(source,"<title>ממלכת הקולנוע — V87.3.1</title>","<title>ממלכת הקולנוע — "+version+"</title>");
   // Preserve navigation to the existing standalone subworlds without altering their files.
-  source=replaceOnce(source,"new URL('exile.html',document.URL)",relocated?"new URL('../exile-v2.html',location.href)":"new URL('exile.html',document.baseURI)");
-  if(relocated){
+  source=replaceOnce(source,"new URL('exile.html',document.URL)",relocated&&!fullGraphics?"new URL('../exile-v2.html',location.href)":"new URL('exile.html',document.baseURI)");
+  if(fullGraphics){
+    // V3: the grass clearing BEFORE the right-hand NASA fork (z=255).
+    // Keep the stage/lift and entire original path logic, changing only the coordinates.
+    source=replaceOnce(source,"const EX_Z=805, EX_SCALE=2;","const EX_Z=226, EX_SCALE=2;");
+    source=replaceOnce(source,"function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-110;}","function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-76;}");
+    source=replaceOnce(source,"const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(665)+1.5*V832_LANE_WIDTH-12,0,665),new THREE.Vector3(royalRoadX(710)-30,0,710),new THREE.Vector3(x+18,0,770),new THREE.Vector3(x,0,EX_Z)]);",
+      "const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(EX_Z+9)+1.5*V832_LANE_WIDTH-24,0,EX_Z+9),new THREE.Vector3(royalRoadX(EX_Z+6)+1.5*V832_LANE_WIDTH-37,0,EX_Z+6),new THREE.Vector3(x+17,0,EX_Z-3),new THREE.Vector3(x,0,EX_Z)]);");
+    source=replaceOnce(source,"\n exileBuild(track);",`\n exileBuild(track);
+  const exileWayfinding=v838CreateDirectionSign(['ממלכת הגלות','↗ פונים ימינה'],{x:royalRoadX(EX_Z-54)+1.5*V832_LANE_WIDTH-33,z:EX_Z-54,rotY:Math.PI,width:15.2,height:4.35,poleHeight:5.2});
+  exileWayfinding.name='EXILE_DIRECTION_LAB_V3';track.add(exileWayfinding);
+  window.CINEMA_EXILE_LAYOUT_V3=()=>({exile:{x:exileX(),z:EX_Z,active:exileOpen},nasaForkZ:255,nasa:{x:v86NasaEntranceX(),z:V86_NASA_FRONT_Z},mall:{x:vMallX(),z:V_MALL_Z},fullScenery:!V866_STREAMLINED_SCENE,lite:V861_LITE_SCENERY,dpr:renderer?.getPixelRatio()});`);
+    // Use the full original desktop scenery profile, even on tablets. No
+    // automatic downscaling or lite scenery in this positioning-only trial.
+    source=replaceOnce(source,"let V861_LITE_SCENERY=V854_MOBILE_GPU;","let V861_LITE_SCENERY=false;");
+    source=replaceOnce(source,"try{const manualLite=cinemaPerfLocal.getItem('kingdom_v861_lite');if(manualLite==='1')V861_LITE_SCENERY=true;else if(manualLite==='0')V861_LITE_SCENERY=false;}catch(_e){}","// Full scenery is locked for the V3 placement trial.");
+    source=replaceOnce(source,"V866_STREAMLINED_SCENE=V861_LITE_SCENERY||V854_MOBILE_GPU&&(V854_LOW_MEMORY||Number(navigator.hardwareConcurrency||8)<=4);","V866_STREAMLINED_SCENE=false;");
+    source=replaceOnce(source,"const limit=V854_LOW_MEMORY?.90:V861_LITE_SCENERY||V854_MOBILE_GPU?1.0:1.25;","const limit=1.25;");
+    source=replaceOnce(source,"$('#v861-lite-mode').classList.remove('hidden');queueMicrotask(v861RefreshLiteButton);","$('#v861-lite-mode').classList.add('hidden');");
+  }else if(relocated){
     // Grass pocket between the existing avenue and NASA's branch road.
     // Move all lift geometry, desert platform, detection and return coordinates
     // via the same shared constants. NASA and the other realms are untouched.
